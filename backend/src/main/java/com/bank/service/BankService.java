@@ -7,10 +7,12 @@ import com.bank.entity.TraHistory;
 import com.bank.entity.User;
 import java.util.List;
 
+/**
+ * Bank service interface - core banking operations only.
+ * Authentication moved to AuthService.
+ */
 public interface BankService {
     User createAccount(CreateRequest user);
-    User login(String username, String password);
-    User adminLogin(String username, String password);
     Account getAccountByNo(Long accno);
     Account getAccountByUserId(Integer id);
     Double checkBalance(Long accno);

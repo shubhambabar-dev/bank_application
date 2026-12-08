@@ -21,6 +21,9 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    @Column(name = "password_hash_version")
+    private String passwordHashVersion = "bcrypt"; // "plain" for legacy, "bcrypt" for hashed
+
     private String dob;
     private Long contact;
     private int age;
@@ -48,6 +51,9 @@ public class User {
 
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
+
+    public String getPasswordHashVersion() { return passwordHashVersion; }
+    public void setPasswordHashVersion(String passwordHashVersion) { this.passwordHashVersion = passwordHashVersion; }
 
     public String getDob() { return dob; }
     public void setDob(String dob) { this.dob = dob; }

@@ -44,43 +44,26 @@ public class BankServiceImpl implements BankService {
         newUser.setFullName(user.getFullName());
         newUser.setGender(user.getGender());
 
+        // Password hashing is now done in AuthService
+        // This method is kept for backward compatibility but should not be used directly
+        // for new registrations. Use AuthService.register() instead.
+
         // Handle sequential Account generation
         Long maxAccNo = bankRepository.findAll().stream()
                 .map(Account::getAccno)
                 .max(Long::compare)
-                .orElse(501011223340L); // Starts near your UI wireframe base sample
+                .orElse(501011223340L);
 
         Account account = newUser.getAccount();
         account = new Account();
         account.setBalance(0.0);
         account.setAccountType(user.getAccountType());
 
-
         account.setAccno(maxAccNo + 1);
         account.setUser(newUser);
         newUser.setAccount(account);
 
         return userRepository.save(newUser);
-    }
-
-    @Override
-    public User login(String email, String password) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
-        if (!user.getPassword().equals(password)) {
-            throw new RuntimeException("Invalid Customer Credentials.");
-        }
-        return user;
-    }
-
-    @Override
-    public User adminLogin(String email, String password) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Admin not found."));
-        if (!user.getPassword().equals(password) || !"ADMIN".equals(user.getRole())) {
-            throw new RuntimeException("Invalid Admin Credentials.");
-        }
-        return user;
     }
 
     @Override
@@ -93,7 +76,6 @@ public class BankServiceImpl implements BankService {
     public Account getAccountByUserId(Integer id) {
         return bankRepository.findByUserId(id).orElseThrow(() -> new RuntimeException("Account not found."));
     }
-
 
     @Override
     public Double checkBalance(Long accno) {
@@ -151,7 +133,6 @@ public class BankServiceImpl implements BankService {
         }).toList();
 
     }
-
 
     @Override
     public User updateCustomer(Long accno, User updatedUser) {

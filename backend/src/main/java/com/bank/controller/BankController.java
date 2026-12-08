@@ -1,7 +1,5 @@
 package com.bank.controller;
 
-import com.bank.dto.CreateRequest;
-import com.bank.entity.Account;
 import com.bank.entity.User;
 import com.bank.service.BankService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,40 +8,18 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Bank controller - core banking operations only.
+ * Authentication endpoints moved to AuthController.
+ */
 @RestController
 @RequestMapping("/api/bank")
-@CrossOrigin(origins = "*", allowedHeaders = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE, RequestMethod.OPTIONS})
 public class BankController {
 
     @Autowired
     private BankService bankService;
 
-    @PostMapping("/customer/register")
-    public ResponseEntity<?> register(@RequestBody CreateRequest user) {
-        try {
-            return ResponseEntity.ok(bankService.createAccount(user));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials) {
-        try {
-            return ResponseEntity.ok(bankService.login(credentials.get("email"), credentials.get("password")));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    @PostMapping("/admin/login")
-    public ResponseEntity<?> adminLogin(@RequestBody Map<String, String> credentials) {
-        try {
-            return ResponseEntity.ok(bankService.adminLogin(credentials.get("username"), credentials.get("password")));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
+    // ==================== BANKING ENDPOINTS ====================
 
     @GetMapping("/customer/profile/{accno}")
     public ResponseEntity<?> viewProfile(@PathVariable Long accno) {
@@ -82,6 +58,7 @@ public class BankController {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
+
     @GetMapping("/customer/account/{id}/id")
     public ResponseEntity<?> accountById(@PathVariable Integer id) {
         try {
@@ -119,9 +96,14 @@ public class BankController {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
+
     @GetMapping("/admin/customers/{id}")
     public ResponseEntity<?> getAllCustomers(@PathVariable Integer id){
-        return ResponseEntity.ok(bankService.getAllCustomers(id));
+        try {
+            return ResponseEntity.ok(bankService.getAllCustomers(id));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @PutMapping("/admin/update/{accno}")
