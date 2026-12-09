@@ -43,7 +43,7 @@ public class TokenServiceImpl implements TokenService {
         return Jwts.builder()
                 .subject(user.getEmail())
                 .issuer(issuer)
-                .claim("role", user.getRole())
+                .claim("role", user.getRole().name())
                 .claim("userId", user.getId())
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -134,11 +134,12 @@ public class TokenServiceImpl implements TokenService {
 
     @Override
     public String getUserId(String token) {
-        return Jwts.parser()
+        Object userIdObj = Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload()
-                .get("userId", String.class);
+                .get("userId");
+        return String.valueOf(userIdObj);
     }
 }

@@ -1,10 +1,12 @@
 package com.bank.controller;
 
 import com.bank.dto.CustomerReponse;
+import com.bank.dto.DepositRequest;
+import com.bank.dto.TransferRequest;
+import com.bank.dto.WithdrawRequest;
 import com.bank.entity.Account;
 import com.bank.entity.User;
 import com.bank.service.BankService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,26 +22,26 @@ import java.util.Map;
 @RequestMapping("/api/bank")
 public class BankController {
 
-    @Autowired
-    private BankService bankService;
+    private final BankService bankService;
+
+    public BankController(BankService bankService) {
+        this.bankService = bankService;
+    }
+
 
     // ==================== BANKING ENDPOINTS ====================
 
     @PostMapping("/customer/transfer")
     public ResponseEntity<?> transfer(
             @AuthenticationPrincipal String email,
-            @RequestBody Map<String, Object> data) {
+            @RequestBody TransferRequest request) {
         try {
             // Get source account from authenticated user
             User user = bankService.getUserByEmail(email);
             Account sourceAccount = user.getAccount();
             Long fromAccno = sourceAccount.getAccno();
 
-            // Parse transfer details
-            Long toAccno = Long.parseLong(data.get("toAccno").toString());
-            Double amount = Double.parseDouble(data.get("amount").toString());
-
-            Account result = bankService.transfer(fromAccno, toAccno, amount);
+            Account result = bankService.transfer(fromAccno, request.getToAccno(), request.getAmount());
             return ResponseEntity.ok(Map.of(
                     "accno", result.getAccno(),
                     "balance", result.getBalance(),
@@ -110,11 +112,10 @@ public class BankController {
     }
 
     @PostMapping("/customer/deposit")
-    public ResponseEntity<?> deposit(@RequestBody Map<String, Object> data) {
+    public ResponseEntity<?> deposit(@RequestBody DepositRequest request) {
         try {
-            Long accno = Long.parseLong(data.get("accno").toString());
-            Double amount = Double.parseDouble(data.get("amount").toString());
-            return ResponseEntity.ok(bankService.deposit(accno, amount));
+
+            return ResponseEntity.ok(bankService.deposit(request.getAccno(), request.getAmount()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -139,11 +140,9 @@ public class BankController {
     }
 
     @PostMapping("/customer/withdraw")
-    public ResponseEntity<?> withdraw(@RequestBody Map<String, Object> data) {
+    public ResponseEntity<?> withdraw(@RequestBody WithdrawRequest request) {
         try {
-            Long accno = Long.parseLong(data.get("accno").toString());
-            Double amount = Double.parseDouble(data.get("amount").toString());
-            return ResponseEntity.ok(bankService.withdraw(accno, amount));
+            return ResponseEntity.ok(bankService.withdraw(request.getAccno(), request.getAmount()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

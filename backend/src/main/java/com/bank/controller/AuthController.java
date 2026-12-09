@@ -7,7 +7,8 @@ import com.bank.entity.User;
 import com.bank.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -30,8 +31,9 @@ import java.util.Map;
 @Validated
 public class AuthController {
 
-    @Autowired
-    private AuthService authService;
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
+    private final AuthService authService;
 
     @Value("${refresh-cookie.name}")
     private String refreshCookieName;
@@ -47,6 +49,11 @@ public class AuthController {
 
     @Value("${refresh-cookie.path:/api/bank/refresh}")
     private String refreshCookiePath;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
 
     @PostMapping("/customer/register")
     public ResponseEntity<?> register(@RequestBody CreateRequest request) {
@@ -152,7 +159,7 @@ public class AuthController {
         cookie.setSecure(refreshCookieSecure);
         cookie.setPath(refreshCookiePath);
 
-        if ("None".equalsIgnoreCase(refreshCookieSameSite)) {
+            if ("None".equalsIgnoreCase(refreshCookieSameSite)) {
             cookie.setAttribute("SameSite", "None");
         } else if ("Lax".equalsIgnoreCase(refreshCookieSameSite)) {
             cookie.setAttribute("SameSite", "Lax");
@@ -162,6 +169,10 @@ public class AuthController {
 
         cookie.setMaxAge(7 * 24 * 60 * 60);
         response.addCookie(cookie);
+
+        log.info("Refresh token cookie set - Name: {}, HttpOnly: {}, Secure: {}, SameSite: {}, Path: {}, MaxAge: {}s",
+                refreshCookieName, refreshCookieHttpOnly, refreshCookieSecure, refreshCookieSameSite,
+                refreshCookiePath, cookie.getMaxAge());
     }
 
     /**
@@ -181,5 +192,6 @@ public class AuthController {
         }
 
         response.addCookie(cookie);
+        log.info("Refresh token cookie cleared - Name: {}", refreshCookieName);
     }
 }

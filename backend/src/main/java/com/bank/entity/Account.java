@@ -16,7 +16,8 @@ public class Account {
     @Column(unique = true, nullable = false)
     private Long accno;
 
-    private String accountType; // SAVING or CURRENT
+    @Enumerated(EnumType.STRING)
+    private AccountType accountType; // AccountType.SAVING or AccountType.CURRENT
     private Double balance;
 
     @OneToOne
@@ -35,8 +36,8 @@ public class Account {
     public Long getAccno() { return accno; }
     public void setAccno(Long accno) { this.accno = accno; }
 
-    public String getAccountType() { return accountType; }
-    public void setAccountType(String accountType) { this.accountType = accountType; }
+    public AccountType getAccountType() { return accountType; }
+    public void setAccountType(AccountType accountType) { this.accountType = accountType; }
 
     public Double getBalance() { return balance; }
     public void setBalance(Double balance) { this.balance = balance; }

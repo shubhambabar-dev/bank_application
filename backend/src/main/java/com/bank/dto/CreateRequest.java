@@ -1,5 +1,7 @@
 package com.bank.dto;
 
+import com.bank.entity.AccountType;
+import com.bank.entity.Role;
 import jakarta.persistence.Column;
 
 public class CreateRequest {
@@ -13,8 +15,8 @@ public class CreateRequest {
     private Long contact;
     private int age;
     private String gender;
-    private String role;
-    private String accountType;
+    private Role role;
+    private AccountType accountType;
 
     public String getFullName() {
         return fullName;
@@ -64,19 +66,19 @@ public class CreateRequest {
         this.gender = gender;
     }
 
-    public String getRole() {
+    public Role getRole() {
         return role;
     }
 
-    public void setRole(String role) {
+    public void setRole(Role role) {
         this.role = role;
     }
 
-    public String getAccountType() {
+    public AccountType getAccountType() {
         return accountType;
     }
 
-    public void setAccountType(String accountType) {
+    public void setAccountType(AccountType accountType) {
         this.accountType = accountType;
     }
 }

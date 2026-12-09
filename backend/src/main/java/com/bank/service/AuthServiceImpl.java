@@ -4,18 +4,17 @@ import com.bank.dto.AuthResponse;
 import com.bank.dto.CreateRequest;
 import com.bank.dto.UserResponse;
 import com.bank.entity.Account;
-import com.bank.entity.TraHistory;
+import com.bank.entity.AccountType;
+import com.bank.entity.Role;
 import com.bank.entity.User;
 import com.bank.repository.BankRepository;
 import com.bank.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
 /**
  * Implementation of authentication service.
@@ -25,17 +24,21 @@ import java.util.List;
 @Transactional
 public class AuthServiceImpl implements AuthService {
 
-    @Autowired
-    private UserRepository userRepository;
 
-    @Autowired
-    private BankRepository bankRepository;
+    private final UserRepository userRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final BankRepository bankRepository;
 
-    @Autowired
-    private TokenService tokenService;
+    private final PasswordEncoder passwordEncoder;
+
+    private final TokenService tokenService;
+
+    public AuthServiceImpl(UserRepository userRepository, BankRepository bankRepository, PasswordEncoder passwordEncoder, TokenService tokenService) {
+        this.userRepository = userRepository;
+        this.bankRepository = bankRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+    }
 
     private String getCurrentDate() {
         return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -47,9 +50,8 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("Username already exists.");
         }
         User newUser = new User();
-        if (request.getRole() == null) {
-            newUser.setRole("CUSTOMER");
-        }
+        // Force CUSTOMER role for public registration - admins must be created separately
+        newUser.setRole(Role.CUSTOMER);
         newUser.setEmail(request.getEmail());
         newUser.setAge(request.getAge());
         newUser.setContact(request.getContact());
@@ -100,7 +102,7 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("Invalid Credentials.");
         }
 
-        if (requireAdmin && !"ADMIN".equals(user.getRole())) {
+        if (requireAdmin && !Role.ADMIN.equals(user.getRole())) {
             throw new RuntimeException("Invalid Admin Credentials.");
         }
 
@@ -160,7 +162,7 @@ public class AuthServiceImpl implements AuthService {
         response.setContact(user.getContact());
         response.setAge(user.getAge());
         response.setGender(user.getGender());
-        response.setRole(user.getRole());
+        response.setRole(user.getRole() != null ? user.getRole().name() : "CUSTOMER");
 
         if (user.getAccount() != null) {
             response.setAccno(user.getAccount().getAccno());

@@ -3,28 +3,33 @@ package com.bank.service;
 import com.bank.dto.CreateRequest;
 import com.bank.dto.CustomerReponse;
 import com.bank.entity.Account;
+import com.bank.entity.AccountType;
+import com.bank.entity.Role;
 import com.bank.entity.TraHistory;
 import com.bank.entity.User;
 import com.bank.repository.BankRepository;
 import com.bank.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @Transactional
 public class BankServiceImpl implements BankService {
 
-    @Autowired
-    private UserRepository userRepository;
 
-    @Autowired
-    private BankRepository bankRepository;
+    private final UserRepository userRepository;
+
+
+    private final BankRepository bankRepository;
+
+    public BankServiceImpl(UserRepository userRepository, BankRepository bankRepository) {
+        this.userRepository = userRepository;
+        this.bankRepository = bankRepository;
+    }
 
     private String getCurrentDate() {
         return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -36,9 +41,8 @@ public class BankServiceImpl implements BankService {
             throw new RuntimeException("Username already exists.");
         }
         User newUser  = new User();
-        if (user.getRole() == null) {
-            newUser.setRole("CUSTOMER");
-        }
+        // Force CUSTOMER role for public registration - admins must be created separately
+        newUser.setRole(Role.CUSTOMER);
         newUser.setEmail(user.getEmail());
         newUser.setAge(user.getAge());
         newUser.setContact(user.getContact());
@@ -55,8 +59,7 @@ public class BankServiceImpl implements BankService {
                 .max(Long::compare)
                 .orElse(501011223340L);
 
-        Account account = newUser.getAccount();
-        account = new Account();
+        Account account = new Account();
         account.setBalance(0.0);
         account.setAccountType(user.getAccountType());
 
@@ -115,14 +118,15 @@ public class BankServiceImpl implements BankService {
     @Override
     public List<CustomerReponse> getAllCustomers() {
 
-        return userRepository.findByRole("CUSTOMER").stream().map((user)->{
+        return userRepository.findByRole(Role.CUSTOMER).stream().map((user)->{
             CustomerReponse newCustomer = new CustomerReponse();
             newCustomer.setAccno(user.getAccount().getAccno());
             newCustomer.setAge(user.getAge());
             newCustomer.setDob(user.getDob());
             newCustomer.setBalance(user.getAccount().getBalance());
             newCustomer.setContact(user.getContact());
-            newCustomer.setAccountType(user.getAccount().getAccountType());
+            newCustomer.setAccountType(user.getAccount().getAccountType() != null ?
+                    user.getAccount().getAccountType().name() : null);
             newCustomer.setEmail(user.getEmail());
             newCustomer.setFullName(user.getFullName());
             newCustomer.setEmail(user.getEmail());
@@ -155,7 +159,7 @@ public class BankServiceImpl implements BankService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found."));
 
-        if (!"CUSTOMER".equals(user.getRole())) {
+        if (!Role.CUSTOMER.equals(user.getRole())) {
             throw new RuntimeException("Access denied. Customer role required.");
         }
 
@@ -169,7 +173,8 @@ public class BankServiceImpl implements BankService {
         response.setDob(user.getDob());
         response.setBalance(user.getAccount().getBalance());
         response.setContact(user.getContact());
-        response.setAccountType(user.getAccount().getAccountType());
+        response.setAccountType(user.getAccount().getAccountType() != null ?
+                user.getAccount().getAccountType().name() : null);
         response.setEmail(user.getEmail());
         response.setFullName(user.getFullName());
         response.setGender(user.getGender());
@@ -182,7 +187,7 @@ public class BankServiceImpl implements BankService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found."));
 
-        if (!"CUSTOMER".equals(user.getRole())) {
+        if (!Role.CUSTOMER.equals(user.getRole())) {
             throw new RuntimeException("Access denied. Customer role required.");
         }
 
@@ -283,7 +288,8 @@ public class BankServiceImpl implements BankService {
         response.setDob(user.getDob());
         response.setBalance(user.getAccount().getBalance());
         response.setContact(user.getContact());
-        response.setAccountType(user.getAccount().getAccountType());
+        response.setAccountType(user.getAccount().getAccountType() != null ?
+                user.getAccount().getAccountType().name() : null);
         response.setEmail(user.getEmail());
         response.setFullName(user.getFullName());
         response.setGender(user.getGender());
@@ -305,7 +311,8 @@ public class BankServiceImpl implements BankService {
         response.setDob(savedUser.getDob());
         response.setBalance(savedUser.getAccount().getBalance());
         response.setContact(savedUser.getContact());
-        response.setAccountType(savedUser.getAccount().getAccountType());
+        response.setAccountType(savedUser.getAccount().getAccountType() != null ?
+                savedUser.getAccount().getAccountType().name() : null);
         response.setEmail(savedUser.getEmail());
         response.setFullName(savedUser.getFullName());
         response.setGender(savedUser.getGender());

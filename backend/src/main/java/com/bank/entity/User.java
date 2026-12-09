@@ -19,16 +19,21 @@ public class User {
     private String email;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String password;
 
     @Column(name = "password_hash_version")
+    @JsonIgnore
     private String passwordHashVersion = "bcrypt"; // "plain" for legacy, "bcrypt" for hashed
 
     private String dob;
     private Long contact;
     private int age;
     private String gender;
-    private String role; // "CUSTOMER" or "ADMIN"
+
+    @Enumerated(EnumType.STRING)
+    private Role role; // Role.CUSTOMER or Role.ADMIN
+
     private String status; // "ACTIVE" or "INACTIVE"
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
@@ -68,8 +73,8 @@ public class User {
     public String getGender() { return gender; }
     public void setGender(String gender) { this.gender = gender; }
 
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
+    public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
