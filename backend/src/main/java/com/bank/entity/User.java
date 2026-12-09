@@ -29,6 +29,7 @@ public class User {
     private int age;
     private String gender;
     private String role; // "CUSTOMER" or "ADMIN"
+    private String status; // "ACTIVE" or "INACTIVE"
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonIgnore
@@ -69,6 +70,9 @@ public class User {
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
     public Account getAccount() { return account; }
     public void setAccount(Account account) { this.account = account; }

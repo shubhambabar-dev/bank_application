@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -112,11 +113,8 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
-    public List<CustomerReponse> getAllCustomers(Integer id) {
-        User admin = userRepository.findById(id).orElseThrow(() -> new RuntimeException("Account not found."));
-        if(admin.getRole().equals("CUSTOMER")){
-            throw new RuntimeException("Account not found.");
-        }
+    public List<CustomerReponse> getAllCustomers() {
+
         return userRepository.findByRole("CUSTOMER").stream().map((user)->{
             CustomerReponse newCustomer = new CustomerReponse();
             newCustomer.setAccno(user.getAccount().getAccno());
@@ -150,6 +148,178 @@ public class BankServiceImpl implements BankService {
         }
 
         return userRepository.save(existingUser);
+    }
+
+    @Override
+    public CustomerReponse getProfileByEmail(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found."));
+
+        if (!"CUSTOMER".equals(user.getRole())) {
+            throw new RuntimeException("Access denied. Customer role required.");
+        }
+
+        if (user.getAccount() == null) {
+            throw new RuntimeException("Account not found for user.");
+        }
+
+        CustomerReponse response = new CustomerReponse();
+        response.setAccno(user.getAccount().getAccno());
+        response.setAge(user.getAge());
+        response.setDob(user.getDob());
+        response.setBalance(user.getAccount().getBalance());
+        response.setContact(user.getContact());
+        response.setAccountType(user.getAccount().getAccountType());
+        response.setEmail(user.getEmail());
+        response.setFullName(user.getFullName());
+        response.setGender(user.getGender());
+
+        return response;
+    }
+
+    @Override
+    public List<TraHistory> getTransactionsByEmail(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found."));
+
+        if (!"CUSTOMER".equals(user.getRole())) {
+            throw new RuntimeException("Access denied. Customer role required.");
+        }
+
+        if (user.getAccount() == null) {
+            throw new RuntimeException("Account not found for user.");
+        }
+
+        return getTransactionHistory(user.getAccount().getAccno());
+    }
+
+    @Override
+    public Integer getUserIdByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .map(User::getId)
+                .orElse(null);
+    }
+
+    @Override
+    public Account transfer(Long fromAccno, Long toAccno, Double amount) {
+        if (amount <= 0) {
+            throw new RuntimeException("Invalid transfer amount.");
+        }
+
+        // Get source account
+        Account fromAccount = getAccountByNo(fromAccno);
+
+        // Get destination account
+        Account toAccount = bankRepository.findByAccno(toAccno)
+                .orElseThrow(() -> new RuntimeException("Destination account not found."));
+
+        // Check sufficient balance
+        if (fromAccount.getBalance() < amount) {
+            throw new RuntimeException("Insufficient balance.");
+        }
+
+        // Debit source account
+        fromAccount.setBalance(fromAccount.getBalance() - amount);
+        fromAccount.getTlist().add(new TraHistory("TRANSFER_OUT", amount, getCurrentDate()));
+
+        // Credit destination account
+        toAccount.setBalance(toAccount.getBalance() + amount);
+        toAccount.getTlist().add(new TraHistory("TRANSFER_IN", amount, getCurrentDate()));
+
+        // Save both accounts
+        bankRepository.save(fromAccount);
+        bankRepository.save(toAccount);
+
+        return fromAccount;
+    }
+
+    @Override
+    public User getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found."));
+    }
+
+    @Override
+    public User updateProfileByEmail(String email, User updatedUser) {
+        User existingUser = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found."));
+
+        // Only update profile fields - do NOT allow changing:
+        // - email (identity)
+        // - password (authentication)
+        // - role (authorization)
+        // - passwordHashVersion (authentication)
+        if (updatedUser.getFullName() != null) {
+            existingUser.setFullName(updatedUser.getFullName());
+        }
+        if (updatedUser.getDob() != null) {
+            existingUser.setDob(updatedUser.getDob());
+        }
+        if (updatedUser.getContact() != null) {
+            existingUser.setContact(updatedUser.getContact());
+        }
+        if (updatedUser.getAge() != 0) {
+            existingUser.setAge(updatedUser.getAge());
+        }
+        if (updatedUser.getGender() != null) {
+            existingUser.setGender(updatedUser.getGender());
+        }
+
+        return userRepository.save(existingUser);
+    }
+
+    @Override
+    public CustomerReponse getCustomerById(Integer id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Customer not found."));
+
+        if (user.getAccount() == null) {
+            throw new RuntimeException("Account not found for customer.");
+        }
+
+        CustomerReponse response = new CustomerReponse();
+        response.setAccno(user.getAccount().getAccno());
+        response.setAge(user.getAge());
+        response.setDob(user.getDob());
+        response.setBalance(user.getAccount().getBalance());
+        response.setContact(user.getContact());
+        response.setAccountType(user.getAccount().getAccountType());
+        response.setEmail(user.getEmail());
+        response.setFullName(user.getFullName());
+        response.setGender(user.getGender());
+
+        return response;
+    }
+
+    @Override
+    public CustomerReponse updateCustomerStatus(Integer id, String status) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Customer not found."));
+
+        user.setStatus(status);
+        User savedUser = userRepository.save(user);
+
+        CustomerReponse response = new CustomerReponse();
+        response.setAccno(savedUser.getAccount().getAccno());
+        response.setAge(savedUser.getAge());
+        response.setDob(savedUser.getDob());
+        response.setBalance(savedUser.getAccount().getBalance());
+        response.setContact(savedUser.getContact());
+        response.setAccountType(savedUser.getAccount().getAccountType());
+        response.setEmail(savedUser.getEmail());
+        response.setFullName(savedUser.getFullName());
+        response.setGender(savedUser.getGender());
+
+        return response;
+    }
+
+    @Override
+    public List<TraHistory> getAllTransactions() {
+        // Iterate all accounts and collect their transactions
+        return bankRepository.findAll().stream()
+                .map(Account::getTlist)
+                .flatMap(List::stream)
+                .toList();
     }
 
 }
