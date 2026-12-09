@@ -1,6 +1,7 @@
 package com.bank.service;
 
 import com.bank.entity.User;
+import com.bank.exception.InvalidTokenException;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -89,7 +90,7 @@ public class TokenServiceImpl implements TokenService {
                     .build()
                     .parseSignedClaims(token);
         } catch (JwtException | IllegalArgumentException e) {
-            throw new RuntimeException("Invalid access token");
+            throw new InvalidTokenException("Invalid access token");
         }
     }
 
@@ -105,10 +106,10 @@ public class TokenServiceImpl implements TokenService {
             // Verify it's a refresh token
             String type = claims.get("type", String.class);
             if (!"refresh".equals(type)) {
-                throw new RuntimeException("Invalid token type");
+                throw new InvalidTokenException("Invalid token type");
             }
         } catch (JwtException | IllegalArgumentException e) {
-            throw new RuntimeException("Invalid refresh token");
+            throw new InvalidTokenException("Invalid refresh token");
         }
     }
 

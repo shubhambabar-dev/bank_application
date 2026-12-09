@@ -7,6 +7,9 @@ import com.bank.entity.AccountType;
 import com.bank.entity.Role;
 import com.bank.entity.TraHistory;
 import com.bank.entity.User;
+import com.bank.exception.BusinessException;
+import com.bank.exception.DuplicateUserException;
+import com.bank.exception.ResourceNotFoundException;
 import com.bank.repository.BankRepository;
 import com.bank.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,7 @@ public class BankServiceImpl implements BankService {
     @Override
     public User createAccount(CreateRequest user) {
         if (userRepository.findByEmail(user.getEmail()).isPresent()) {
-            throw new RuntimeException("Username already exists.");
+            throw new DuplicateUserException("Username already exists.");
         }
         User newUser  = new User();
         // Force CUSTOMER role for public registration - admins must be created separately
@@ -73,12 +76,12 @@ public class BankServiceImpl implements BankService {
     @Override
     public Account getAccountByNo(Long accno) {
         return bankRepository.findByAccno(accno)
-                .orElseThrow(() -> new RuntimeException("Account not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found."));
     }
 
     @Override
     public Account getAccountByUserId(Integer id) {
-        return bankRepository.findByUserId(id).orElseThrow(() -> new RuntimeException("Account not found."));
+        return bankRepository.findByUserId(id).orElseThrow(() -> new ResourceNotFoundException("Account not found."));
     }
 
     @Override
@@ -88,7 +91,7 @@ public class BankServiceImpl implements BankService {
 
     @Override
     public Account deposit(Long accno, Double amount) {
-        if (amount <= 0) throw new RuntimeException("Invalid deposit amount.");
+        if (amount <= 0) throw new BusinessException("Invalid deposit amount.");
         Account account = getAccountByNo(accno);
         account.setBalance(account.getBalance() + amount);
         account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate()));
@@ -98,8 +101,8 @@ public class BankServiceImpl implements BankService {
     @Override
     public Account withdraw(Long accno, Double amount) {
         Account account = getAccountByNo(accno);
-        if (amount <= 0) throw new RuntimeException("Invalid withdrawal amount.");
-        if (account.getBalance() < amount) throw new RuntimeException("Insufficient balance.");
+        if (amount <= 0) throw new BusinessException("Invalid withdrawal amount.");
+        if (account.getBalance() < amount) throw new BusinessException("Insufficient balance.");
         account.setBalance(account.getBalance() - amount);
         account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate()));
         return bankRepository.save(account);
@@ -157,14 +160,14 @@ public class BankServiceImpl implements BankService {
     @Override
     public CustomerReponse getProfileByEmail(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
         if (!Role.CUSTOMER.equals(user.getRole())) {
-            throw new RuntimeException("Access denied. Customer role required.");
+            throw new BusinessException("Access denied. Customer role required.");
         }
 
         if (user.getAccount() == null) {
-            throw new RuntimeException("Account not found for user.");
+            throw new BusinessException("Account not found for user.");
         }
 
         CustomerReponse response = new CustomerReponse();
@@ -185,14 +188,14 @@ public class BankServiceImpl implements BankService {
     @Override
     public List<TraHistory> getTransactionsByEmail(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
         if (!Role.CUSTOMER.equals(user.getRole())) {
-            throw new RuntimeException("Access denied. Customer role required.");
+            throw new BusinessException("Access denied. Customer role required.");
         }
 
         if (user.getAccount() == null) {
-            throw new RuntimeException("Account not found for user.");
+            throw new BusinessException("Account not found for user.");
         }
 
         return getTransactionHistory(user.getAccount().getAccno());
@@ -206,9 +209,10 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
+    @Transactional
     public Account transfer(Long fromAccno, Long toAccno, Double amount) {
         if (amount <= 0) {
-            throw new RuntimeException("Invalid transfer amount.");
+            throw new BusinessException("Invalid transfer amount.");
         }
 
         // Get source account
@@ -216,11 +220,11 @@ public class BankServiceImpl implements BankService {
 
         // Get destination account
         Account toAccount = bankRepository.findByAccno(toAccno)
-                .orElseThrow(() -> new RuntimeException("Destination account not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Destination account not found."));
 
         // Check sufficient balance
         if (fromAccount.getBalance() < amount) {
-            throw new RuntimeException("Insufficient balance.");
+            throw new BusinessException("Insufficient balance.");
         }
 
         // Debit source account
@@ -241,13 +245,13 @@ public class BankServiceImpl implements BankService {
     @Override
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
     }
 
     @Override
     public User updateProfileByEmail(String email, User updatedUser) {
         User existingUser = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
         // Only update profile fields - do NOT allow changing:
         // - email (identity)
@@ -276,10 +280,10 @@ public class BankServiceImpl implements BankService {
     @Override
     public CustomerReponse getCustomerById(Integer id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found."));
 
         if (user.getAccount() == null) {
-            throw new RuntimeException("Account not found for customer.");
+            throw new BusinessException("Account not found for customer.");
         }
 
         CustomerReponse response = new CustomerReponse();
@@ -300,7 +304,7 @@ public class BankServiceImpl implements BankService {
     @Override
     public CustomerReponse updateCustomerStatus(Integer id, String status) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("Customer not found."));
 
         user.setStatus(status);
         User savedUser = userRepository.save(user);

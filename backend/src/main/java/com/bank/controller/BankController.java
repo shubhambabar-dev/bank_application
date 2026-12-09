@@ -6,7 +6,10 @@ import com.bank.dto.TransferRequest;
 import com.bank.dto.WithdrawRequest;
 import com.bank.entity.Account;
 import com.bank.entity.User;
+import com.bank.exception.BusinessException;
+import com.bank.exception.ResourceNotFoundException;
 import com.bank.service.BankService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +20,8 @@ import java.util.Map;
 /**
  * Bank controller - core banking operations only.
  * Authentication endpoints moved to AuthController.
+ *
+ * All exceptions are handled centrally by GlobalExceptionHandler.
  */
 @RestController
 @RequestMapping("/api/bank")
@@ -34,127 +39,84 @@ public class BankController {
     @PostMapping("/customer/transfer")
     public ResponseEntity<?> transfer(
             @AuthenticationPrincipal String email,
-            @RequestBody TransferRequest request) {
-        try {
-            // Get source account from authenticated user
-            User user = bankService.getUserByEmail(email);
-            Account sourceAccount = user.getAccount();
-            Long fromAccno = sourceAccount.getAccno();
+            @Valid @RequestBody TransferRequest request) {
 
-            Account result = bankService.transfer(fromAccno, request.getToAccno(), request.getAmount());
-            return ResponseEntity.ok(Map.of(
-                    "accno", result.getAccno(),
-                    "balance", result.getBalance(),
-                    "message", "Transfer successful"
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        // Get source account from authenticated user
+        User user = bankService.getUserByEmail(email);
+        Account sourceAccount = user.getAccount();
+        Long fromAccno = sourceAccount.getAccno();
+
+        Account result = bankService.transfer(fromAccno, request.getToAccno(), request.getAmount());
+        return ResponseEntity.ok(Map.of(
+                "accno", result.getAccno(),
+                "balance", result.getBalance(),
+                "message", "Transfer successful"
+        ));
     }
 
     @GetMapping("/customer/my-account")
     public ResponseEntity<?> getMyAccount(@AuthenticationPrincipal String email) {
-        try {
-            CustomerReponse profile = bankService.getProfileByEmail(email);
-            return ResponseEntity.ok(profile);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        CustomerReponse profile = bankService.getProfileByEmail(email);
+        return ResponseEntity.ok(profile);
     }
 
     @GetMapping("/customer/my-transactions")
     public ResponseEntity<?> getMyTransactions(@AuthenticationPrincipal String email) {
-        try {
-            return ResponseEntity.ok(bankService.getTransactionsByEmail(email));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getTransactionsByEmail(email));
     }
 
     @GetMapping("/customer/profile/{accno}")
     public ResponseEntity<?> viewProfile(@PathVariable Long accno) {
-        try {
-            return ResponseEntity.ok(bankService.searchCustomer(accno));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.searchCustomer(accno));
     }
 
     @PutMapping("/customer/my-profile")
     public ResponseEntity<?> updateMyProfile(
             @AuthenticationPrincipal String email,
             @RequestBody User updatedUser) {
-        try {
-            User result = bankService.updateProfileByEmail(email, updatedUser);
-            return ResponseEntity.ok(Map.of(
-                    "message", "Profile updated successfully",
-                    "user", Map.of(
-                            "fullName", result.getFullName(),
-                            "email", result.getEmail(),
-                            "dob", result.getDob(),
-                            "contact", result.getContact(),
-                            "age", result.getAge(),
-                            "gender", result.getGender()
-                    )
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+
+        User result = bankService.updateProfileByEmail(email, updatedUser);
+        return ResponseEntity.ok(Map.of(
+                "message", "Profile updated successfully",
+                "user", Map.of(
+                        "fullName", result.getFullName(),
+                        "email", result.getEmail(),
+                        "dob", result.getDob(),
+                        "contact", result.getContact(),
+                        "age", result.getAge(),
+                        "gender", result.getGender()
+                )
+        ));
     }
 
     @GetMapping("/customer/balance/{accno}")
     public ResponseEntity<?> checkBalance(@PathVariable Long accno) {
-        try {
-            return ResponseEntity.ok(Map.of("balance", bankService.checkBalance(accno)));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(Map.of("balance", bankService.checkBalance(accno)));
     }
 
     @PostMapping("/customer/deposit")
-    public ResponseEntity<?> deposit(@RequestBody DepositRequest request) {
-        try {
-
-            return ResponseEntity.ok(bankService.deposit(request.getAccno(), request.getAmount()));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<?> deposit(@Valid @RequestBody DepositRequest request) {
+        return ResponseEntity.ok(bankService.deposit(request.getAccno(), request.getAmount()));
     }
 
     @GetMapping("/customer/account/{accno}")
     public ResponseEntity<?> account(@PathVariable Long accno) {
-        try {
-            return ResponseEntity.ok(bankService.getAccountByNo(accno));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getAccountByNo(accno));
     }
 
     @GetMapping("/customer/account/{id}/id")
     public ResponseEntity<?> accountById(@PathVariable Integer id) {
-        try {
-            return ResponseEntity.ok(bankService.getAccountByUserId(id));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getAccountByUserId(id));
     }
 
     @PostMapping("/customer/withdraw")
-    public ResponseEntity<?> withdraw(@RequestBody WithdrawRequest request) {
-        try {
-            return ResponseEntity.ok(bankService.withdraw(request.getAccno(), request.getAmount()));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<?> withdraw(@Valid @RequestBody WithdrawRequest request) {
+        return ResponseEntity.ok(bankService.withdraw(request.getAccno(), request.getAmount()));
     }
 
     @GetMapping("/customer/transactions/{accno}")
     public ResponseEntity<?> getTransactions(@PathVariable Long accno) {
-        try {
-            return ResponseEntity.ok(bankService.getTransactionHistory(accno));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getTransactionHistory(accno));
     }
 
     // ==================== ADMIN ENDPOINTS ====================
@@ -162,41 +124,25 @@ public class BankController {
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/search/{accno}")
     public ResponseEntity<?> searchCustomer(@PathVariable Long accno) {
-        try {
-            return ResponseEntity.ok(bankService.searchCustomer(accno));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.searchCustomer(accno));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/customers/{id}")
     public ResponseEntity<?> getCustomerById(@PathVariable Integer id){
-        try {
-            return ResponseEntity.ok(bankService.getCustomerById(id));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getCustomerById(id));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/customers")
     public ResponseEntity<?> getAllCustomers(){
-        try {
-            return ResponseEntity.ok(bankService.getAllCustomers());
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getAllCustomers());
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/admin/update/{accno}")
     public ResponseEntity<?> updateCustomer(@PathVariable Long accno, @RequestBody User user) {
-        try {
-            return ResponseEntity.ok(bankService.updateCustomer(accno, user));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.updateCustomer(accno, user));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -204,29 +150,22 @@ public class BankController {
     public ResponseEntity<?> updateCustomerStatus(
             @PathVariable Integer id,
             @RequestBody Map<String, String> statusData) {
-        try {
-            String status = statusData.get("status");
-            if (status == null || (!status.equals("ACTIVE") && !status.equals("INACTIVE"))) {
-                return ResponseEntity.badRequest().body("Status must be 'ACTIVE' or 'INACTIVE'");
-            }
-            CustomerReponse result = bankService.updateCustomerStatus(id, status);
-            return ResponseEntity.ok(Map.of(
-                    "message", "Customer status updated",
-                    "status", result.getEmail(), // include email as identifier
-                    "newStatus", status
-            ));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+
+        String status = statusData.get("status");
+        if (status == null || (!status.equals("ACTIVE") && !status.equals("INACTIVE"))) {
+            return ResponseEntity.badRequest().body("Status must be 'ACTIVE' or 'INACTIVE'");
         }
+        CustomerReponse result = bankService.updateCustomerStatus(id, status);
+        return ResponseEntity.ok(Map.of(
+                "message", "Customer status updated",
+                "status", result.getEmail(), // include email as identifier
+                "newStatus", status
+        ));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/transactions")
     public ResponseEntity<?> getAllTransactions() {
-        try {
-            return ResponseEntity.ok(bankService.getAllTransactions());
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(bankService.getAllTransactions());
     }
 }

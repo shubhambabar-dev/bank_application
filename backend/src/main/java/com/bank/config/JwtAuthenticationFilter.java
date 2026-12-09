@@ -1,5 +1,6 @@
 package com.bank.config;
 
+import com.bank.exception.InvalidTokenException;
 import com.bank.service.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -21,6 +22,8 @@ import java.util.List;
 /**
  * Filter that validates JWT access tokens from Authorization header
  * and sets up Spring Security authentication context.
+ *
+ * Security: Logs token validation outcomes without exposing token contents.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -58,8 +61,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String role = tokenService.getRole(token);
             String userId = tokenService.getUserId(token);
 
-            // Log successful token validation
-            log.info("TOKEN VALID - Method: {}, URI: {}, User: {}, Role: {}, UserID: {}",
+            // Log successful token validation (without token content)
+            log.debug("TOKEN VALID - Method: {}, URI: {}, User: {}, Role: {}, UserID: {}",
                     requestMethod, requestUri, email, role, userId);
 
             // Create authentication object
@@ -72,15 +75,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // Set in security context
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        } catch (RuntimeException e) {
-            // Log invalid/expired token
-            log.warn("TOKEN INVALID - Method: {}, URI: {}, Error: {}",
+        } catch (InvalidTokenException e) {
+            // Log invalid/expired token without exposing details
+            log.debug("TOKEN INVALID - Method: {}, URI: {}, Error: {}",
                     requestMethod, requestUri, e.getMessage());
             // Invalid/expired token - don't set authentication, continue filter chain
             // Controller will handle 401 if endpoint requires auth
-        } catch (Exception e) {
-            log.error("UNEXPECTED ERROR - Method: {}, URI: {}, Error: {}",
-                    requestMethod, requestUri, e.getMessage(), e);
+        } catch (RuntimeException e) {
+            // Log unexpected runtime errors (but don't expose details)
+            log.debug("TOKEN PROCESSING ERROR - Method: {}, URI: {}", requestMethod, requestUri);
         }
 
         filterChain.doFilter(request, response);

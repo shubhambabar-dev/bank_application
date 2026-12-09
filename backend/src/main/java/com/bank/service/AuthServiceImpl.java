@@ -2,11 +2,16 @@ package com.bank.service;
 
 import com.bank.dto.AuthResponse;
 import com.bank.dto.CreateRequest;
+import com.bank.dto.LoginRequest;
 import com.bank.dto.UserResponse;
 import com.bank.entity.Account;
 import com.bank.entity.AccountType;
 import com.bank.entity.Role;
 import com.bank.entity.User;
+import com.bank.exception.AuthenticationException;
+import com.bank.exception.BusinessException;
+import com.bank.exception.DuplicateUserException;
+import com.bank.exception.ResourceNotFoundException;
 import com.bank.repository.BankRepository;
 import com.bank.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,7 +52,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public User register(CreateRequest request) {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("Username already exists.");
+            throw new DuplicateUserException("Username already exists.");
         }
         User newUser = new User();
         // Force CUSTOMER role for public registration - admins must be created separately
@@ -99,11 +104,11 @@ public class AuthServiceImpl implements AuthService {
         }
 
         if (!passwordValid) {
-            throw new RuntimeException("Invalid Credentials.");
+            throw new AuthenticationException("Invalid credentials.");
         }
 
         if (requireAdmin && !Role.ADMIN.equals(user.getRole())) {
-            throw new RuntimeException("Invalid Admin Credentials.");
+            throw new AuthenticationException("Invalid credentials.");
         }
 
         // Upgrade legacy password to bcrypt on successful login
@@ -174,6 +179,6 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
     }
 }

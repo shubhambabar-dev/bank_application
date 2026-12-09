@@ -4,9 +4,11 @@ import com.bank.dto.AuthResponse;
 import com.bank.dto.CreateRequest;
 import com.bank.dto.LoginRequest;
 import com.bank.entity.User;
+import com.bank.exception.MissingTokenException;
 import com.bank.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,48 +58,38 @@ public class AuthController {
 
 
     @PostMapping("/customer/register")
-    public ResponseEntity<?> register(@RequestBody CreateRequest request) {
-        try {
-            return ResponseEntity.ok(authService.register(request));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<?> register(@Valid @RequestBody CreateRequest request) {
+        return ResponseEntity.ok(authService.register(request));
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(
-            @RequestBody LoginRequest request,
+            @Valid @RequestBody LoginRequest request,
             HttpServletResponse response) {
-        try {
-            AuthResponse authResponse = authService.login(request.getEmail(), request.getPassword());
 
-            User user = authService.getUserByEmail(request.getEmail());
-            String refreshToken = authService.createRefreshTokenForUser(user);
+        AuthResponse authResponse = authService.login(request.getEmail(), request.getPassword());
 
-            setRefreshTokenCookie(response, refreshToken);
+        User user = authService.getUserByEmail(request.getEmail());
+        String refreshToken = authService.createRefreshTokenForUser(user);
 
-            return ResponseEntity.ok(authResponse);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        setRefreshTokenCookie(response, refreshToken);
+
+        return ResponseEntity.ok(authResponse);
     }
 
     @PostMapping("/admin/login")
     public ResponseEntity<?> adminLogin(
-            @RequestBody LoginRequest request,
+            @Valid @RequestBody LoginRequest request,
             HttpServletResponse response) {
-        try {
-            AuthResponse authResponse = authService.adminLogin(request.getEmail(), request.getPassword());
 
-            User user = authService.getUserByEmail(request.getEmail());
-            String refreshToken = authService.createRefreshTokenForUser(user);
+        AuthResponse authResponse = authService.adminLogin(request.getEmail(), request.getPassword());
 
-            setRefreshTokenCookie(response, refreshToken);
+        User user = authService.getUserByEmail(request.getEmail());
+        String refreshToken = authService.createRefreshTokenForUser(user);
 
-            return ResponseEntity.ok(authResponse);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        setRefreshTokenCookie(response, refreshToken);
+
+        return ResponseEntity.ok(authResponse);
     }
 
     @PostMapping("/refresh")
@@ -106,27 +98,21 @@ public class AuthController {
             HttpServletResponse response) {
 
         if (refreshToken == null || refreshToken.isBlank()) {
-            return ResponseEntity.status(401).body("Refresh token missing");
+            throw new MissingTokenException("Refresh token missing");
         }
 
-        try {
-            var result = authService.rotateRefreshToken(refreshToken);
+        var result = authService.rotateRefreshToken(refreshToken);
 
-            setRefreshTokenCookie(response, result.refreshToken());
+        setRefreshTokenCookie(response, result.refreshToken());
 
-            AuthResponse authResponse = new AuthResponse();
-            authResponse.setAccessToken(result.accessToken());
-            authResponse.setExpiresIn(authService.getAccessTokenExpiryMs());
+        AuthResponse authResponse = new AuthResponse();
+        authResponse.setAccessToken(result.accessToken());
+        authResponse.setExpiresIn(authService.getAccessTokenExpiryMs());
 
-            User user = authService.getUserByEmail(result.userEmail());
-            authResponse.setUser(authService.createUserResponse(user));
+        User user = authService.getUserByEmail(result.userEmail());
+        authResponse.setUser(authService.createUserResponse(user));
 
-            return ResponseEntity.ok(authResponse);
-
-        } catch (Exception e) {
-            clearRefreshTokenCookie(response);
-            return ResponseEntity.status(401).body("Invalid refresh token: " + e.getMessage());
-        }
+        return ResponseEntity.ok(authResponse);
     }
 
     @PostMapping("/logout")
@@ -134,15 +120,16 @@ public class AuthController {
             @CookieValue(name = "${refresh-cookie.name:refreshToken}", required = false) String refreshToken,
             HttpServletResponse response) {
 
-        try {
-            if (refreshToken != null && !refreshToken.isBlank()) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            try {
                 authService.revokeRefreshToken(refreshToken);
+            } catch (Exception e) {
+                // Ignore errors during logout - still clear cookie
+                log.debug("Error during refresh token revocation during logout", e);
             }
-        } catch (Exception e) {
-            // Ignore errors during logout - still clear cookie
-        } finally {
-            clearRefreshTokenCookie(response);
         }
+
+        clearRefreshTokenCookie(response);
 
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
