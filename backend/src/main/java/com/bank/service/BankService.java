@@ -14,12 +14,19 @@ import java.util.List;
 public interface BankService {
     User createAccount(CreateRequest user);
     Account getAccountByNo(Long accno);
+    Account getAccountByNoAndVerifyOwnership(Long accno, String email);
     Account getAccountByUserId(Integer id);
+    Account getAccountByUserIdAndVerifyOwnership(Integer id, String email);
     Double checkBalance(Long accno);
+    Double checkBalanceWithOwnership(Long accno, String email);
     Account deposit(Long accno, Double amount);
+    Account depositWithOwnershipVerification(Long accno, Double amount, String email);
     Account withdraw(Long accno, Double amount);
+    Account withdrawWithOwnershipVerification(Long accno, Double amount, String email);
     List<TraHistory> getTransactionHistory(Long accno);
+    List<TraHistory> getTransactionHistoryWithOwnership(Long accno, String email);
     User searchCustomer(Long accno);
+    User searchCustomerWithOwnership(Long accno, String email);
     List<CustomerReponse> getAllCustomers();
     User updateCustomer(Long accno, User updatedUser);
     /**

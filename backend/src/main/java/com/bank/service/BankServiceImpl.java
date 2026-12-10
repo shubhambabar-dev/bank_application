@@ -79,6 +79,58 @@ public class BankServiceImpl implements BankService {
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found."));
     }
 
+    /**
+     * Get account by account number and verify it belongs to the authenticated customer.
+     * @param accno Account number to look up
+     * @param email Authenticated user's email (used to verify ownership)
+     * @return Account if owned by the authenticated user
+     * @throws ResourceNotFoundException if account not found
+     * @throws BusinessException if account doesn't belong to authenticated user
+     */
+    @Transactional(readOnly = true)
+    public Account getAccountByNoAndVerifyOwnership(Long accno, String email) {
+        Account account = bankRepository.findByAccno(accno)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found."));
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        if (!Role.CUSTOMER.equals(user.getRole())) {
+            throw new BusinessException("Access denied. Customer role required.");
+        }
+
+        if (!account.equals(user.getAccount())) {
+            throw new BusinessException("Access denied. You do not have permission to access this account.");
+        }
+
+        return account;
+    }
+
+    /**
+     * Get account by user ID and verify it belongs to the authenticated customer.
+     * @param userId User ID to look up
+     * @param email Authenticated user's email (used to verify ownership)
+     * @return Account if owned by the authenticated user
+     * @throws ResourceNotFoundException if user not found
+     * @throws BusinessException if account doesn't belong to authenticated user
+     */
+    @Transactional(readOnly = true)
+    public Account getAccountByUserIdAndVerifyOwnership(Integer userId, String email) {
+        User authenticatedUser = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        if (!Role.CUSTOMER.equals(authenticatedUser.getRole())) {
+            throw new BusinessException("Access denied. Customer role required.");
+        }
+
+        if (!authenticatedUser.getId().equals(userId)) {
+            throw new BusinessException("Access denied. You do not have permission to access this account.");
+        }
+
+        return bankRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found."));
+    }
+
     @Override
     public Account getAccountByUserId(Integer id) {
         return bankRepository.findByUserId(id).orElseThrow(() -> new ResourceNotFoundException("Account not found."));
@@ -90,9 +142,30 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
+    public Double checkBalanceWithOwnership(Long accno, String email) {
+        return getAccountByNoAndVerifyOwnership(accno, email).getBalance();
+    }
+
+    @Override
     public Account deposit(Long accno, Double amount) {
         if (amount <= 0) throw new BusinessException("Invalid deposit amount.");
         Account account = getAccountByNo(accno);
+        account.setBalance(account.getBalance() + amount);
+        account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate()));
+        return bankRepository.save(account);
+    }
+
+    /**
+     * Deposit to account with ownership verification for authenticated customer.
+     * @param accno Account number to deposit to
+     * @param amount Amount to deposit
+     * @param email Authenticated user's email for ownership verification
+     * @return Updated account
+     */
+    @Transactional
+    public Account depositWithOwnershipVerification(Long accno, Double amount, String email) {
+        if (amount <= 0) throw new BusinessException("Invalid deposit amount.");
+        Account account = getAccountByNoAndVerifyOwnership(accno, email);
         account.setBalance(account.getBalance() + amount);
         account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate()));
         return bankRepository.save(account);
@@ -108,14 +181,41 @@ public class BankServiceImpl implements BankService {
         return bankRepository.save(account);
     }
 
+    /**
+     * Withdraw from account with ownership verification for authenticated customer.
+     * @param accno Account number to withdraw from
+     * @param amount Amount to withdraw
+     * @param email Authenticated user's email for ownership verification
+     * @return Updated account
+     */
+    @Transactional
+    public Account withdrawWithOwnershipVerification(Long accno, Double amount, String email) {
+        if (amount <= 0) throw new BusinessException("Invalid withdrawal amount.");
+        Account account = getAccountByNoAndVerifyOwnership(accno, email);
+        if (account.getBalance() < amount) throw new BusinessException("Insufficient balance.");
+        account.setBalance(account.getBalance() - amount);
+        account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate()));
+        return bankRepository.save(account);
+    }
+
     @Override
     public List<TraHistory> getTransactionHistory(Long accno) {
         return getAccountByNo(accno).getTlist();
     }
 
     @Override
+    public List<TraHistory> getTransactionHistoryWithOwnership(Long accno, String email) {
+        return getAccountByNoAndVerifyOwnership(accno, email).getTlist();
+    }
+
+    @Override
     public User searchCustomer(Long accno) {
         return getAccountByNo(accno).getUser();
+    }
+
+    @Override
+    public User searchCustomerWithOwnership(Long accno, String email) {
+        return getAccountByNoAndVerifyOwnership(accno, email).getUser();
     }
 
     @Override
