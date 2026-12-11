@@ -14,6 +14,10 @@ public class TraHistory {
     private Double traAmount;
     private String traDate;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    private Account account;
+
     // Constructors
     public TraHistory() {}
 
@@ -21,6 +25,13 @@ public class TraHistory {
         this.traType = traType;
         this.traAmount = traAmount;
         this.traDate = traDate;
+    }
+
+    public TraHistory(String traType, Double traAmount, String traDate, Account account) {
+        this.traType = traType;
+        this.traAmount = traAmount;
+        this.traDate = traDate;
+        this.account = account;
     }
 
     // Getters and Setters
@@ -35,4 +46,7 @@ public class TraHistory {
 
     public String getTraDate() { return traDate; }
     public void setTraDate(String traDate) { this.traDate = traDate; }
+
+    public Account getAccount() { return account; }
+    public void setAccount(Account account) { this.account = account; }
 }

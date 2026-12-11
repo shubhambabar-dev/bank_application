@@ -2,6 +2,7 @@ package com.bank.service;
 
 import com.bank.dto.CreateRequest;
 import com.bank.dto.CustomerReponse;
+import com.bank.dto.TransactionDto;
 import com.bank.entity.Account;
 import com.bank.entity.AccountType;
 import com.bank.entity.Role;
@@ -12,12 +13,16 @@ import com.bank.exception.DuplicateUserException;
 import com.bank.exception.ResourceNotFoundException;
 import com.bank.repository.BankRepository;
 import com.bank.repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.function.Function;
 
 @Service
 @Transactional
@@ -151,7 +156,7 @@ public class BankServiceImpl implements BankService {
         if (amount <= 0) throw new BusinessException("Invalid deposit amount.");
         Account account = getAccountByNo(accno);
         account.setBalance(account.getBalance() + amount);
-        account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate()));
+        account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate(), account));
         return bankRepository.save(account);
     }
 
@@ -167,7 +172,7 @@ public class BankServiceImpl implements BankService {
         if (amount <= 0) throw new BusinessException("Invalid deposit amount.");
         Account account = getAccountByNoAndVerifyOwnership(accno, email);
         account.setBalance(account.getBalance() + amount);
-        account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate()));
+        account.getTlist().add(new TraHistory("DEPOSIT", amount, getCurrentDate(), account));
         return bankRepository.save(account);
     }
 
@@ -177,7 +182,7 @@ public class BankServiceImpl implements BankService {
         if (amount <= 0) throw new BusinessException("Invalid withdrawal amount.");
         if (account.getBalance() < amount) throw new BusinessException("Insufficient balance.");
         account.setBalance(account.getBalance() - amount);
-        account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate()));
+        account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate(), account));
         return bankRepository.save(account);
     }
 
@@ -194,7 +199,7 @@ public class BankServiceImpl implements BankService {
         Account account = getAccountByNoAndVerifyOwnership(accno, email);
         if (account.getBalance() < amount) throw new BusinessException("Insufficient balance.");
         account.setBalance(account.getBalance() - amount);
-        account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate()));
+        account.getTlist().add(new TraHistory("WITHDRAW", amount, getCurrentDate(), account));
         return bankRepository.save(account);
     }
 
@@ -206,6 +211,12 @@ public class BankServiceImpl implements BankService {
     @Override
     public List<TraHistory> getTransactionHistoryWithOwnership(Long accno, String email) {
         return getAccountByNoAndVerifyOwnership(accno, email).getTlist();
+    }
+
+    @Override
+    public Page<TraHistory> getTransactionHistoryWithPagination(Long accno, String email, Pageable pageable) {
+        Account account = getAccountByNoAndVerifyOwnership(accno, email);
+        return bankRepository.findTransactionsByAccountId(account.getId(), pageable);
     }
 
     @Override
@@ -236,6 +247,27 @@ public class BankServiceImpl implements BankService {
             newCustomer.setGender(user.getGender());
             return newCustomer;
         }).toList();
+
+    }
+
+    @Override
+    public Page<CustomerReponse> getAllCustomersPaginated(Pageable pageable) {
+
+        return userRepository.findByRole(Role.CUSTOMER, pageable).map(user -> {
+            CustomerReponse newCustomer = new CustomerReponse();
+            newCustomer.setAccno(user.getAccount().getAccno());
+            newCustomer.setAge(user.getAge());
+            newCustomer.setDob(user.getDob());
+            newCustomer.setBalance(user.getAccount().getBalance());
+            newCustomer.setContact(user.getContact());
+            newCustomer.setAccountType(user.getAccount().getAccountType() != null ?
+                    user.getAccount().getAccountType().name() : null);
+            newCustomer.setEmail(user.getEmail());
+            newCustomer.setFullName(user.getFullName());
+            newCustomer.setEmail(user.getEmail());
+            newCustomer.setGender(user.getGender());
+            return newCustomer;
+        });
 
     }
 
@@ -302,6 +334,22 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
+    public Page<TraHistory> getTransactionsByEmail(String email, Pageable pageable) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        if (!Role.CUSTOMER.equals(user.getRole())) {
+            throw new BusinessException("Access denied. Customer role required.");
+        }
+
+        if (user.getAccount() == null) {
+            throw new BusinessException("Account not found for user.");
+        }
+
+        return bankRepository.findTransactionsByAccountId(user.getAccount().getId(), pageable);
+    }
+
+    @Override
     public Integer getUserIdByEmail(String email) {
         return userRepository.findByEmail(email)
                 .map(User::getId)
@@ -329,11 +377,11 @@ public class BankServiceImpl implements BankService {
 
         // Debit source account
         fromAccount.setBalance(fromAccount.getBalance() - amount);
-        fromAccount.getTlist().add(new TraHistory("TRANSFER_OUT", amount, getCurrentDate()));
+        fromAccount.getTlist().add(new TraHistory("TRANSFER_OUT", amount, getCurrentDate(), fromAccount));
 
         // Credit destination account
         toAccount.setBalance(toAccount.getBalance() + amount);
-        toAccount.getTlist().add(new TraHistory("TRANSFER_IN", amount, getCurrentDate()));
+        toAccount.getTlist().add(new TraHistory("TRANSFER_IN", amount, getCurrentDate(), toAccount));
 
         // Save both accounts
         bankRepository.save(fromAccount);
@@ -425,12 +473,62 @@ public class BankServiceImpl implements BankService {
     }
 
     @Override
-    public List<TraHistory> getAllTransactions() {
-        // Iterate all accounts and collect their transactions
-        return bankRepository.findAll().stream()
-                .map(Account::getTlist)
-                .flatMap(List::stream)
-                .toList();
+    public Page<TraHistory> getAllTransactions(Pageable pageable) {
+        // Use database-level pagination for transactions
+        return bankRepository.findAllTransactions(pageable);
     }
 
+    @Override
+    public Page<TransactionDto> getAllTransactionsAsDto(Pageable pageable) {
+        Page<TraHistory> transactions = bankRepository.findAllTransactions(pageable);
+        return transactions.map(this::convertToDto);
+    }
+
+    @Override
+    public Page<TransactionDto> getTransactionHistoryWithPaginationAsDto(Long accno, String email, Pageable pageable) {
+        Account account = getAccountByNoAndVerifyOwnership(accno, email);
+        Page<TraHistory> transactions = bankRepository.findTransactionsByAccountId(account.getId(), pageable);
+        return transactions.map(t -> new TransactionDto(
+                t.getTid(),
+                t.getTraType(),
+                t.getTraAmount(),
+                t.getTraDate(),
+                account.getAccno()
+        ));
+    }
+
+    @Override
+    public Page<TransactionDto> getTransactionsByEmailAsDto(String email, Pageable pageable) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        if (!Role.CUSTOMER.equals(user.getRole())) {
+            throw new BusinessException("Access denied. Customer role required.");
+        }
+
+        if (user.getAccount() == null) {
+            throw new BusinessException("Account not found for user.");
+        }
+
+        Account account = user.getAccount();
+        Page<TraHistory> transactions = bankRepository.findTransactionsByAccountId(account.getId(), pageable);
+        return transactions.map(t -> new TransactionDto(
+                t.getTid(),
+                t.getTraType(),
+                t.getTraAmount(),
+                t.getTraDate(),
+                account.getAccno()
+        ));
+    }
+
+    private TransactionDto convertToDto(TraHistory t) {
+        Long accno = t.getAccount() != null ? t.getAccount().getAccno() : null;
+        return new TransactionDto(
+                t.getTid(),
+                t.getTraType(),
+                t.getTraAmount(),
+                t.getTraDate(),
+                accno
+        );
+    }
 }

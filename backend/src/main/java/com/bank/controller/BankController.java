@@ -4,10 +4,17 @@
     import com.bank.dto.DepositRequest;
     import com.bank.dto.TransferRequest;
     import com.bank.dto.WithdrawRequest;
+    import com.bank.dto.TransactionDto;
     import com.bank.entity.Account;
     import com.bank.entity.User;
     import com.bank.service.BankService;
     import jakarta.validation.Valid;
+    import jakarta.validation.constraints.Positive;
+    import jakarta.validation.constraints.PositiveOrZero;
+    import org.springframework.data.domain.Page;
+    import org.springframework.data.domain.PageRequest;
+    import org.springframework.data.domain.Pageable;
+    import org.springframework.data.domain.Sort;
     import org.springframework.http.ResponseEntity;
     import org.springframework.security.core.annotation.AuthenticationPrincipal;
     import org.springframework.security.access.prepost.PreAuthorize;
@@ -59,8 +66,14 @@
         }
 
         @GetMapping("/customer/my-transactions")
-        public ResponseEntity<?> getMyTransactions(@AuthenticationPrincipal String email) {
-            return ResponseEntity.ok(bankService.getTransactionsByEmail(email));
+        public ResponseEntity<Page<TransactionDto>> getMyTransactions(
+                @AuthenticationPrincipal String email,
+                @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                @RequestParam(defaultValue = "20") @Positive int size) {
+
+            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tid"));
+            Page<TransactionDto> transactions = bankService.getTransactionsByEmailAsDto(email, pageable);
+            return ResponseEntity.ok(transactions);
         }
 
         @GetMapping("/customer/profile/{accno}")
@@ -113,8 +126,15 @@
         }
 
         @GetMapping("/customer/transactions/{accno}")
-        public ResponseEntity<?> getTransactions(@AuthenticationPrincipal String email, @PathVariable Long accno) {
-            return ResponseEntity.ok(bankService.getTransactionHistoryWithOwnership(accno, email));
+        public ResponseEntity<Page<TransactionDto>> getTransactions(
+                @AuthenticationPrincipal String email,
+                @PathVariable Long accno,
+                @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                @RequestParam(defaultValue = "20") @Positive int size) {
+
+            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tid"));
+            Page<TransactionDto> transactions = bankService.getTransactionHistoryWithPaginationAsDto(accno, email, pageable);
+            return ResponseEntity.ok(transactions);
         }
 
         // ==================== ADMIN ENDPOINTS ====================
@@ -133,8 +153,13 @@
 
         @PreAuthorize("hasRole('ADMIN')")
         @GetMapping("/admin/customers")
-        public ResponseEntity<?> getAllCustomers(){
-            return ResponseEntity.ok(bankService.getAllCustomers());
+        public ResponseEntity<?> getAllCustomers(
+                @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                @RequestParam(defaultValue = "20") @Positive int size) {
+
+            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "fullName"));
+            Page<CustomerReponse> customers = bankService.getAllCustomersPaginated(pageable);
+            return ResponseEntity.ok(customers);
         }
 
         @PreAuthorize("hasRole('ADMIN')")
@@ -163,7 +188,12 @@
 
         @PreAuthorize("hasRole('ADMIN')")
         @GetMapping("/admin/transactions")
-        public ResponseEntity<?> getAllTransactions() {
-            return ResponseEntity.ok(bankService.getAllTransactions());
+        public ResponseEntity<Page<TransactionDto>> getAllTransactions(
+                @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                @RequestParam(defaultValue = "20") @Positive int size) {
+
+            Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tid"));
+            Page<TransactionDto> transactions = bankService.getAllTransactionsAsDto(pageable);
+            return ResponseEntity.ok(transactions);
         }
     }

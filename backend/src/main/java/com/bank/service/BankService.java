@@ -2,9 +2,13 @@ package com.bank.service;
 
 import com.bank.dto.CreateRequest;
 import com.bank.dto.CustomerReponse;
+import com.bank.dto.TransactionDto;
 import com.bank.entity.Account;
 import com.bank.entity.TraHistory;
 import com.bank.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 
 /**
@@ -25,9 +29,11 @@ public interface BankService {
     Account withdrawWithOwnershipVerification(Long accno, Double amount, String email);
     List<TraHistory> getTransactionHistory(Long accno);
     List<TraHistory> getTransactionHistoryWithOwnership(Long accno, String email);
+    Page<TraHistory> getTransactionHistoryWithPagination(Long accno, String email, Pageable pageable);
     User searchCustomer(Long accno);
     User searchCustomerWithOwnership(Long accno, String email);
     List<CustomerReponse> getAllCustomers();
+    Page<CustomerReponse> getAllCustomersPaginated(Pageable pageable);
     User updateCustomer(Long accno, User updatedUser);
     /**
      * Get customer profile by email (for authenticated user's "my account" endpoint).
@@ -38,6 +44,11 @@ public interface BankService {
      * Get transaction history for the authenticated customer's own account.
      */
     List<TraHistory> getTransactionsByEmail(String email);
+
+    /**
+     * Get paginated transaction history for the authenticated customer's own account.
+     */
+    Page<TraHistory> getTransactionsByEmail(String email, Pageable pageable);
 
     /**
      * Get user ID by email (for authenticated admin endpoints).
@@ -85,8 +96,33 @@ public interface BankService {
     CustomerReponse updateCustomerStatus(Integer id, String status);
 
     /**
-     * Get all transactions for admin view.
-     * @return List of all transactions
+     * Get all transactions for admin view with pagination.
+     * @param pageable Pagination parameters
+     * @return Page of all transactions
      */
-    List<TraHistory> getAllTransactions();
+    Page<TraHistory> getAllTransactions(Pageable pageable);
+
+    /**
+     * Get all transactions as DTOs for admin view with pagination.
+     * @param pageable Pagination parameters
+     * @return Page of TransactionDto objects
+     */
+    Page<TransactionDto> getAllTransactionsAsDto(Pageable pageable);
+
+    /**
+     * Get transaction history as DTOs for customer pagination.
+     * @param accno Account number to verify ownership
+     * @param email Authenticated user's email for ownership verification
+     * @param pageable Pagination parameters
+     * @return Page of TransactionDto objects
+     */
+    Page<TransactionDto> getTransactionHistoryWithPaginationAsDto(Long accno, String email, Pageable pageable);
+
+    /**
+     * Get customer's transactions as DTOs.
+     * @param email Authenticated user's email
+     * @param pageable Pagination parameters
+     * @return Page of TransactionDto objects
+     */
+    Page<TransactionDto> getTransactionsByEmailAsDto(String email, Pageable pageable);
 }
